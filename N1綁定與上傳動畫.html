@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N1 綁定與上傳</title>
+<style>
+:root{
+  --bg:#f4f6f9;--panel:#ffffff;--ink:#1d2433;--mute:#667085;--line:#d9dee7;
+  --bind:#15915a;--bindbg:#e3f6ec;--up:#2463eb;--upbg:#e5edff;--mes:#6b7280;--mesbg:#eef0f3;
+  --q:#c2610c;--qbg:#fff1e0;--cur:#f5b301;--lane:#f8fafc;--sfclane:#eef4ff;--meslane:#f1f8f4;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12151b;--panel:#1b2029;--ink:#e8ecf3;--mute:#9aa4b5;--line:#2d3543;
+  --bind:#4fd08f;--bindbg:#163626;--up:#7aa7ff;--upbg:#182a4d;--mes:#a3abb8;--mesbg:#262c37;
+  --q:#ffab5c;--qbg:#3a2814;--cur:#ffcc3d;--lane:#171b22;--sfclane:#16203a;--meslane:#15261d;}}
+:root[data-theme="dark"]{
+  --bg:#12151b;--panel:#1b2029;--ink:#e8ecf3;--mute:#9aa4b5;--line:#2d3543;
+  --bind:#4fd08f;--bindbg:#163626;--up:#7aa7ff;--upbg:#182a4d;--mes:#a3abb8;--mesbg:#262c37;
+  --q:#ffab5c;--qbg:#3a2814;--cur:#ffcc3d;--lane:#171b22;--sfclane:#16203a;--meslane:#15261d;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;font-size:15px;line-height:1.55;overflow-x:hidden}
+.wrap{max-width:1280px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:12px}
+h1{font-size:22px;margin:0}
+.sub{color:var(--mute);font-size:13px}
+.segbtns{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 12px}
+button:hover{border-color:var(--up)}
+button:disabled{opacity:.45;cursor:default}
+button.on{background:var(--up);border-color:var(--up);color:#fff}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.trackbox{position:relative;overflow-x:auto;padding:12px 12px 12px}
+.track{position:relative;display:grid;grid-auto-flow:column;grid-template-columns:40px;grid-auto-columns:118px;column-gap:8px;row-gap:12px;grid-template-rows:auto 70px 78px 92px;min-width:max-content}
+.lanelbl{position:sticky;left:0;z-index:3;font-size:12px;font-weight:700;color:var(--mute);background:var(--panel);display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;letter-spacing:2px}
+.lanelbl.l-sfc{color:var(--up)}.lanelbl.l-mes{color:var(--bind)}
+.seghead{font-size:12px;font-weight:700;color:var(--mute);padding:0 2px 4px;border-bottom:2px solid var(--line);white-space:nowrap}
+.seghead.ghost{color:var(--q);border-bottom-style:dashed;border-color:var(--q)}
+.cell{border-radius:8px;padding:5px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:4px;min-width:0}
+.c-sfc{background:var(--sfclane)}.c-mes{background:var(--meslane)}
+.dev{border:2px solid var(--line);background:var(--lane);border-radius:10px;padding:6px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;transition:transform .25s,border-color .25s,box-shadow .25s}
+.dev .st{font-size:11px;color:var(--mute)}
+.dev .nm{font-size:13.5px;font-weight:700;line-height:1.3}
+.dev.ghost{border-style:dashed;border-color:var(--q)}
+.dev.done{opacity:.72}
+.dev.now{border-color:var(--cur);box-shadow:0 0 0 3px color-mix(in srgb,var(--cur) 35%,transparent);transform:translateY(-3px);opacity:1}
+.dev.future{opacity:.5}
+.divcol{display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:12px;text-align:center;writing-mode:vertical-rl;border-left:2px dashed var(--line)}
+.chip{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.k-bind{background:var(--bindbg);color:var(--bind)}
+.k-up{background:var(--upbg);color:var(--up)}
+.k-pass{background:transparent;color:var(--up);border:1.5px solid var(--up)}
+.k-mes{background:var(--mesbg);color:var(--mes)}
+.k-off{background:var(--mesbg);color:var(--mes);text-decoration:line-through}
+.k-q{background:var(--qbg);color:var(--q);border:1px dashed var(--q)}
+.pop{animation:pop .45s ease}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+svg.arcs{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.token{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--cur);border:3px solid var(--panel);box-shadow:0 2px 6px rgba(0,0,0,.3);transition:left .6s ease,top .6s ease;z-index:4}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.bag{padding:12px 14px;min-height:150px}
+.bag h3{margin:0 0 4px;font-size:14px}
+.bag .hint{font-size:12px;color:var(--mute);margin-bottom:8px}
+.bag ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.bag li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:14px}
+.bag li .tag{margin-left:auto;font-size:11px;color:var(--mute)}
+.ident{font-size:13px;margin-bottom:8px;padding:5px 8px;border-radius:6px;background:var(--mesbg)}
+.ident b{color:var(--bind)}
+.say{margin-top:12px;padding:14px 16px}
+.say .where{font-size:13px;color:var(--mute)}
+.say .what{font-size:17px;font-weight:700;margin:2px 0 6px}
+.say p{margin:0}
+.say .src{margin-top:6px;font-size:12.5px;color:var(--mute)}
+.say .qline{margin-top:8px;color:var(--q);font-size:14px}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.ctrl .sp{color:var(--mute);font-size:13px;margin-left:6px}
+.timer{margin-left:auto;font-size:14px;font-weight:700;padding:6px 10px;border-radius:8px;background:var(--mesbg);color:var(--mute)}
+.timer.q{background:var(--qbg);color:var(--q)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;font-size:12.5px;color:var(--mute);align-items:center}
+footer{margin-top:14px;font-size:12px;color:var(--mute)}
+@media (max-width:760px){
+  .wrap{padding:12px 16px}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .segbtns{margin-left:0}
+  .timer{margin-left:0;width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>N1（VR144）2F：料在哪裡綁、資料何時傳 SFC</h1>
+    <div class="sub">依 MES 實際設定（工序＋SFC配置）。綠＝綁進 MES，藍＝上傳 SFC，灰＝只留在 MES，橘＝沒資料／未確認。</div>
+  </div>
+  <div class="segbtns" id="segbtns"></div>
+</header>
+
+<div class="card trackbox" id="trackbox"><div class="track" id="track"></div></div>
+
+<div class="grid2">
+  <div class="card bag">
+    <h3 style="color:var(--bind)">MES 已記錄</h3>
+    <div class="hint">綁進來、還沒傳 SFC 的資料（綠），以及只留在 MES 的紀錄（灰、橘）</div>
+    <div class="ident" id="ident"></div>
+    <ul id="mesbag"></ul>
+  </div>
+  <div class="card bag">
+    <h3 style="color:var(--up)">已傳 SFC</h3>
+    <div class="hint">「組裝」＝料和產品的綁定關係；「過站」＝這個 Stage 的過站紀錄</div>
+    <ul id="sfcbag"></ul>
+  </div>
+</div>
+
+<div class="card say">
+  <div class="where" id="where"></div>
+  <div class="what" id="what"></div>
+  <p id="text"></p>
+  <div class="src" id="src"></div>
+  <div class="qline" id="qline"></div>
+</div>
+
+<div class="ctrl">
+  <button id="prev">⏮ 上一站</button>
+  <button id="play">▶ 播放</button>
+  <button id="next">下一站 ⏭</button>
+  <button id="restart">↺ 從頭</button>
+  <span class="sp">速度</span>
+  <button id="speed">1×</button>
+  <button id="theme" title="切換深淺色">◐</button>
+  <div class="timer" id="timer"></div>
+</div>
+
+<div class="legend">
+  <span class="chip k-bind">綁定</span><span>料綁進 MES</span>
+  <span class="chip k-up">K1</span><span>上傳組裝＋過站</span>
+  <span class="chip k-up">K4 組裝</span><span>只傳組裝</span>
+  <span class="chip k-pass">LA 過站</span><span>只傳過站</span>
+  <span class="chip k-off">LE</span><span>填了碼但 SFC 未啟用</span>
+  <span class="chip k-q">？</span><span>沒資料／未確認</span>
+  <span class="chip k-up">K1 延遲</span><span>虛線箭頭＝先綁、後傳（工序的「上传工序」指向後面的站）</span>
+</div>
+
+<footer>資料來源：智造工藝\文字版\N1_2F_VR_L1-1-1.md、L1-2-1.md、L1-4-1.md（工序＋SFC配置）；L1-3-1 MES 沒有這條線。鍵盤 ← → 換站、空白鍵播放；網址加 #step=N 直接跳到第 N 步。</footer>
+</div>
+
+<script>
+const SEGS = {
+  "L1-1-1": "底板＋PCBA（线体 A11）",
+  "L1-2-1": "Socamm（线体 A12）",
+  "L1-3-1": "？推測，MES 沒有這條線",
+  "L1-4-1": "散熱模組（线体 A14）",
+};
+/* bind：綁進 MES、還沒傳；upload：{ref 或 now, asm, pass}；mes：只在 MES；off：SFC 未啟用；q：未確認 */
+const STEPS = [
+ {seg:"L1-1-1", st:"S1", nm:"上底板", what:"產品第一次上線：建 Tray、綁底板；K1 先不傳",
+  bind:[{id:"bot", label:"底板", code:"K1"}], ident:"Tray 暫時身分（還沒有 PCBA SN）",
+  text:"Tray=BindAndCreate 建立 Tray，物料=Bind 綁底板，SFC 校驗物料。SFC配置 K1 開了上傳組裝＋過站，但工序的「上传工序」設成 S3 PCBA上料，所以要等到 S3 才傳。",
+  src:"工序：Tray=BindAndCreate、物料=Bind、上传工序=PCB Loading(S3)｜SFC：K1 组装1 过站1 校验物料1"},
+ {seg:"L1-1-1", st:"S2", nm:"點膠", what:"在底板上打 TIM A/B；K2/K3 也等到 S3 才傳",
+  bind:[{id:"glue1", label:"TIM A/B 點膠資料", code:"K2 K3"}],
+  text:"传绑=UploadDispensing，點膠資料記進 MES。SFC配置 K2|K3 開了上傳組裝＋過站，上传工序同樣指向 S3。（雲造 PPT 說點膠不傳 SFC，N1 的實際設定是會傳。）",
+  src:"工序：传绑=UploadDispensing、校工、上传工序=S3、维修投入=S3｜SFC：K2|K3 组装1 过站1 校验物料1"},
+ {seg:"L1-1-1", st:"S3", nm:"PCBA 上料", what:"放上 PCBA，身分改成 PCBA SN；K1、K2、K3 一起上傳",
+  idchg:true, ident:"PCBA SN（暫時身分已刪除，履歷轉過來）",
+  upload:[{ref:"bot", asm:1, pass:1},{ref:"glue1", asm:1, pass:1}],
+  text:"SN=1＋删原：掃 PCBA SN、刪掉暫時身分，前面的履歷轉到 PCBA SN 底下。SFC 要有主 SN 才能收，所以 S1、S2 設好「上传工序=S3」，到這裡才把 K1、K2、K3 一起傳出去。這站本身的 SFC 站點是空的。",
+  src:"工序：SN=1、删原、自重、校工｜SFC：站點空白（只啟用＋統計）"},
+ {seg:"L1-1-1", st:"S4", nm:"PCB Screw", what:"PCBA 鎖到底板上",
+  mes:[{label:"鎖付數據 → 鎖付系統", chip:"鎖付→鎖付系統"}],
+  text:"鎖付數據進鎖付系統，SFC 沒有接口收。工序的「维修投入」指向 S5 下料，用法待確認。",
+  src:"工序：校工、维修投入=Unloading(S5)｜SFC：站點空白"},
+ {seg:"L1-1-1", st:"S5", nm:"下料", what:"解除 Tray，離開 L1-1-1",
+  untray:true, text:"Tray=UnBind。產品身分仍是 PCBA SN。",
+  src:"工序：Tray=UnBind、校工｜SFC：站點空白"},
+
+ {seg:"L1-2-1", st:"S1", nm:"上料 PCB", what:"重新上 Tray",
+  retray:true, text:"Tray=Bind 重新上 Tray；自重＋手拔＝合法的重新投入點。",
+  src:"工序：Tray=Bind、自重、手拔｜SFC：站點空白"},
+ {seg:"L1-2-1", st:"S2~S8", nm:"Socamm／LGA＋鎖螺絲 ×7", what:"每站裝 Socamm／LGA 並鎖螺絲；當站傳「組裝」，先不傳過站",
+  upload:[{now:{id:"soc", label:"Socamm／LGA（S2~S8）", code:"K4"}, asm:1, pass:0}],
+  mes:[{label:"鎖付數據 → 鎖付系統", chip:"鎖付→鎖付系統"}],
+  text:"MES 設定：8 站（S2~S9）工站名都是「Socamm/LGA 组装&锁螺丝」，物料=Bind；SFC 都是 K4、上傳組裝，但 S2~S8 的「上传过站」是關的。鎖螺絲的數據進鎖付系統。我的解讀：8 站共用一個 K4，所以只在最後一站過站一次。每站綁的是 Socamm 還是 LGA、綁幾顆，紀錄裡沒有。",
+  src:"工序：物料=Bind、校工｜SFC：K4 组装1 过站0"},
+ {seg:"L1-2-1", st:"S9", nm:"Socamm／LGA＋鎖螺絲", what:"同樣裝料鎖螺絲；只有這站傳 K4 過站",
+  upload:[{now:{id:"soc9", label:"Socamm／LGA（S9）＋K4 過站", code:"K4"}, asm:1, pass:1}],
+  mes:[{label:"鎖付數據 → 鎖付系統", chip:"鎖付→鎖付系統"}],
+  text:"MES 設定：和 S2~S8 一樣，差別只在 SFC 的「上传过站」是開的。我的解讀：S2~S9 都做完，K4 才算過站一次。",
+  src:"工序：物料=Bind、校工｜SFC：K4 组装1 过站1"},
+ {seg:"L1-2-1", st:"S10", nm:"下料", what:"解除 Tray，離開 L1-2-1",
+  untray:true, text:"Tray=UnBind。", src:"工序：Tray=UnBind、校工｜SFC：站點空白"},
+
+ {seg:"L1-3-1", st:"推測", nm:"PCBA 點膠、TOP 補強（照 L6）", what:"MES 沒有這條線：這一格是推測",
+  ghost:true,
+  text:"Stage 表有 K5/K6（PCBA 上的 TIM A/B）和 K7（TOP stiffener），排在 K4 之後、K8 之前，但 N1 的 MES 沒有任何紀錄。L6 在這個位置做 PCBA 點膠和 TOP 補強；N1 的線名跳過 L1-3-1、SFC 线体跳過 A13，所以推測這段應該在這裡。「L1-3-1」這個名字和站內容都是推測，產品在這裡有沒有下料、重新上 Tray 也不知道。",
+  src:"Stage 表（04_Stage新舊對照.md）；N1 工艺表沒資料",
+  q:"L1-3-1／A13 還沒建嗎？PCBA 點膠、TOP 補強在哪裡做？2 小時卡控（K6 → CS）的 CS 在哪？"},
+
+ {seg:"L1-4-1", st:"S1", nm:"組盤", what:"重新上 Tray，掃碼登記 Cold plate（和 PCBA 配成一組，還沒裝上去）",
+  retray:true, bind:[{id:"cold", label:"Cold plate（已登記，還沒裝上去）", chip:"登記 Cold plate", done:"Cold plate（組盤登記、二合一裝上）", code:"KM"}], count:"線體投入",
+  mes:[{label:"Leak sensor 是否也在這裡登記", code:"KM", q:true}],
+  text:"PCBA 和 Cold plate 一起放上同一個 Tray，配成一組。MES 校驗 Cold plate 物料碼，把「托盤碼＋PCBA SN＋Cold plate」綁在一起：這是資料綁定，Cold plate 還沒裝到 PCB 上。KM 開了上傳組裝＋過站，但上传工序設成 S12 二合一，要等實際裝上去才傳。這站也是 SFC 的「線體投入」：整條 L1 的投入數在這裡計。",
+  src:"工序：Tray=Bind、物料=Bind、自重、手拔、上传工序=二合一(S12)｜SFC：KM 组装1 过站1 校验物料1 线体投入1",
+  q:"Stage 表的 KM 也包含 Leak sensor，N1 有沒有在組盤綁？"},
+ {seg:"L1-4-1", st:"S2", nm:"CPU 石墨片", what:"綁 CPU 石墨片，當站綁、當站傳",
+  upload:[{now:{id:"cpu", label:"CPU 石墨片", code:"K8"}, asm:1, pass:1}],
+  text:"物料=Bind，SFC 校驗物料，上傳組裝＋過站。", src:"工序：物料=Bind、校工、手拔｜SFC：K8 组装1 过站1 校验物料1"},
+ {seg:"L1-4-1", st:"S3", nm:"左 GPU 石墨片", what:"綁左邊 GPU 石墨片，只傳組裝",
+  upload:[{now:{id:"gpuL", label:"左 GPU 石墨片", code:"K9"}, asm:1, pass:0}],
+  text:"左右兩片共用 K9，所以左邊只傳組裝、不傳過站，和 Socamm 前 7 台同樣的做法。",
+  src:"工序：物料=Bind、校工｜SFC：K9 组装1 过站0 校验物料1"},
+ {seg:"L1-4-1", st:"S4", nm:"右 GPU 石墨片", what:"綁右邊 GPU 石墨片，K9 在這裡過站",
+  upload:[{now:{id:"gpuR", label:"右 GPU 石墨片＋K9 過站", code:"K9"}, asm:1, pass:1}],
+  text:"右邊做完，K9 才過站一次。", src:"工序：物料=Bind、校工｜SFC：K9 组装1 过站1 校验物料1"},
+ {seg:"L1-4-1", st:"S5~S6", nm:"點膠 1、2", what:"填了 LE、LD，但 SFC 沒啟用",
+  off:[{label:"點膠 1", code:"LE"},{label:"點膠 2", code:"LD"}],
+  text:"SFC配置的站點碼、上傳開關都填了，但「启用」是 0，校工也是 0，所以目前不會上傳。",
+  src:"工序：传绑=UploadDispensing、校工0｜SFC：LE／LD 启用0",
+  q:"點膠 1、2 是停用中的工位，還是備援？"},
+ {seg:"L1-4-1", st:"S7~S10", nm:"點膠 3～6", what:"每台一對碼，當站傳組裝＋過站",
+  mesChip:"記點膠資料 ×4",
+  upload:[{now:{id:"g3", label:"點膠 3", code:"KK KL"}, asm:1, pass:1},{now:{id:"g4", label:"點膠 4", code:"KO KS"}, asm:1, pass:1},
+          {now:{id:"g5", label:"點膠 5", code:"KT KU"}, asm:1, pass:1},{now:{id:"g6", label:"點膠 6", code:"KY KZ"}, asm:1, pass:1}],
+  text:"传绑=UploadDispensing。四台各有一對 TIM A/B 碼，都開上傳組裝＋過站（沒有設上传工序，所以當站就傳）。",
+  src:"工序：传绑=UploadDispensing、校工｜SFC：组装1 过站1（不校驗物料）"},
+ {seg:"L1-4-1", st:"S11", nm:"點膠 AOI", what:"只傳過站",
+  upload:[{now:{id:"la", label:"點膠 AOI", code:"LA"}, asm:0, pass:1}],
+  text:"AOI 不綁料，只上傳過站。沒有設维修投入、点胶工序，NG 要回哪台點膠機不清楚。",
+  src:"工序：校工｜SFC：LA 组装0 过站1",
+  q:"點膠 AOI 判 NG 時，要回前面 6 台的哪一台？"},
+ {seg:"L1-4-1", st:"S12", nm:"二合一", what:"實體裝上 Cold plate；裝好後 KM 才上傳",
+  mesChip:"裝上 Cold plate", upload:[{ref:"cold", asm:1, pass:1}],
+  text:"設備把 Cold plate 和 PCB 實際合起來。料在組盤已經登記好，所以這站物料是 NoOp、SFC 站點也是空的；它是組盤「上传工序」指定的站，裝好後才把 KM 傳給 SFC。如果在組盤就傳，萬一這裡裝失敗，SFC 會記到一個其實沒裝上去的料。",
+  src:"工序：校工｜SFC：站點空白（KM 由 S1 的上传工序送到這裡）"},
+ {seg:"L1-4-1", st:"S13~S18", nm:"鎖／拆螺絲", what:"鎖散熱螺絲、拆鈑金支架；NG 先放行",
+  mes:[{label:"鎖付數據 → 鎖付系統", chip:"鎖付→鎖付系統"},{label:"S14~S18 允NG：NG 品繼續往下流", chip:"允NG 放行"}],
+  text:"鎖付數據進鎖付系統。S14～S18 開「允NG」：螺絲沒鎖好也先往下流，到 S19 螺絲 AOI 再一起判定，不在半路卡住整條線。",
+  src:"工序：S13 校工；S14 不校工＋允NG；S15~S18 校工＋允NG｜SFC：站點空白"},
+ {seg:"L1-4-1", st:"S19", nm:"螺絲 AOI", what:"判定螺絲，只傳過站",
+  upload:[{now:{id:"lb", label:"螺絲 AOI", code:"LB"}, asm:0, pass:1}],
+  text:"前面允NG 放行的產品在這裡判 NG。只上傳過站。", src:"工序：校工｜SFC：LB 组装0 过站1"},
+ {seg:"L1-4-1", st:"S20", nm:"下料機", what:"解除 Tray；SFC 在這裡計產出",
+  untray:true, count:"產出站",
+  text:"Tray=UnBind。這站是 SFC 的「產出站」：整條 L1 的產出數在這裡計。2F 的流程到這裡結束。",
+  src:"工序：Tray=UnBind｜SFC：站點空白、产出站1"},
+];
+
+const $ = s => document.querySelector(s);
+const track=$("#track"), box=$("#trackbox");
+let cur=0, timerId=null, speed=1;
+const cols=[];
+const findBind = id => STEPS.flatMap(x=>x.bind||[]).find(b=>b.id===id);
+const kind = u => u.asm&&u.pass ? "" : u.asm ? " 組裝" : " 過站";
+
+function stateAt(i){
+  const mes=[], sfc=[], arcs=[]; let ident="", tray=true; const bindAt={};
+  for(let k=0;k<=i;k++){
+    const s=STEPS[k];
+    if(s.retray) tray=true;
+    (s.bind||[]).forEach(b=>{ mes.push({...b, kind:"bind", at:k}); bindAt[b.id]=k; });
+    (s.mes||[]).forEach(m=>{ if(!mes.some(x=>x.label===m.label)) mes.push({...m, kind:m.q?"q":"mes", at:k}); });
+    (s.off||[]).forEach(m=>mes.push({...m, kind:"off", at:k}));
+    (s.upload||[]).forEach(u=>{
+      if(u.ref){ const j=mes.findIndex(x=>x.id===u.ref); const it=mes.splice(j,1)[0];
+        sfc.push({...it, label:it.done||it.label, at:k, asm:u.asm, pass:u.pass, delay:true}); arcs.push([bindAt[u.ref], k]); }
+      else sfc.push({...u.now, at:k, asm:u.asm, pass:u.pass});
+    });
+    if(s.ident) ident=s.ident;
+    if(s.untray) tray=false;
+  }
+  return {mes, sfc, arcs, ident, tray};
+}
+
+function chip(cls, txt, title){ const s=document.createElement("span"); s.className="chip "+cls; s.textContent=txt; if(title) s.title=title; return s; }
+
+function build(){
+  let c=1;
+  const put=(el,row,col)=>{ el.style.gridRow=row; el.style.gridColumn=col; track.appendChild(el); };
+  [["SFC","l-sfc",2],["MES","l-mes",3],["設備","",4]].forEach(([t,cl,r])=>{ const d=document.createElement("div"); d.className="lanelbl "+cl; d.textContent=t; put(d,r,c); });
+  c++;
+  let last=null;
+  STEPS.forEach((s,i)=>{
+    if(last && s.seg!==last){ const dv=document.createElement("div"); dv.className="divcol";
+      dv.textContent = (s.seg==="L1-3-1"||last==="L1-3-1") ? "" : "下料 → 重新上 Tray"; dv.style.gridRow="2 / 5"; dv.style.gridColumn=c; track.appendChild(dv); c++; }
+    if(s.seg!==last){ const n=STEPS.filter(x=>x.seg===s.seg).length; const h=document.createElement("div");
+      h.className="seghead"+(s.seg==="L1-3-1"?" ghost":""); h.textContent="2F "+s.seg+"　"+SEGS[s.seg];
+      h.style.gridRow=1; h.style.gridColumn=c+" / span "+n; track.appendChild(h); }
+    last=s.seg;
+    const sfcC=document.createElement("div"); sfcC.className="cell c-sfc"; put(sfcC,2,c);
+    const mesC=document.createElement("div"); mesC.className="cell c-mes"; put(mesC,3,c);
+    const dev=document.createElement("div"); dev.className="dev"+(s.ghost?" ghost":"");
+    dev.innerHTML=`<span class="st">${s.st}</span><span class="nm">${s.nm}</span>`;
+    dev.onclick=()=>{ stop(); go(i,false); };
+    put(dev,4,c); cols.push({sfcC,mesC,dev}); c++;
+  });
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"); svg.classList.add("arcs"); svg.id="arcs"; track.appendChild(svg);
+  const tok=document.createElement("div"); tok.className="token"; tok.id="token"; track.appendChild(tok);
+  const sb=$("#segbtns");
+  Object.keys(SEGS).forEach(k=>{ const b=document.createElement("button"); b.dataset.seg=k; b.textContent=k+(k==="L1-3-1"?"？":"");
+    b.onclick=()=>{ stop(); go(STEPS.findIndex(s=>s.seg===k),false); }; sb.appendChild(b); });
+}
+
+function render(i, animate){
+  const st=stateAt(i);
+  STEPS.forEach((s,k)=>{
+    const {sfcC,mesC,dev}=cols[k];
+    sfcC.innerHTML=""; mesC.innerHTML="";
+    dev.classList.toggle("now",k===i); dev.classList.toggle("done",k<i); dev.classList.toggle("future",k>i);
+    if(k>i) return;
+    if(s.idchg) mesC.appendChild(chip("k-bind","身分→PCBA SN"));
+    if(s.retray) mesC.appendChild(chip("k-bind","重新上 Tray"));
+    (s.bind||[]).forEach(b=>mesC.appendChild(chip("k-bind",b.chip||"綁 "+b.label)));
+    if(s.mesChip) mesC.appendChild(chip("k-bind", s.mesChip));
+    else (s.upload||[]).forEach(u=>{ if(u.now && u.asm) mesC.appendChild(chip("k-bind","綁 "+u.now.label.replace(/＋.*$/,""))); });
+    (s.mes||[]).forEach(m=>mesC.appendChild(chip(m.q?"k-q":"k-mes", m.chip || (m.code?m.code+" ":"")+(m.q?"？":"只在 MES"), m.label)));
+    (s.off||[]).forEach(m=>sfcC.appendChild(chip("k-off",m.code,m.label+"：SFC 未啟用")));
+    if(s.untray) mesC.appendChild(chip("k-mes","解 Tray"));
+    (s.upload||[]).forEach(u=>{
+      const it=u.now||findBind(u.ref);
+      const c=chip(u.asm?"k-up":"k-pass", it.code+(u.ref?" 延遲":kind(u)), it.label+(u.ref?"：先綁後傳（延遲上傳）":""));
+      if(animate&&k===i) c.classList.add("pop"); sfcC.appendChild(c);
+    });
+    if(s.count) sfcC.appendChild(chip("k-pass", s.count));
+    if(s.ghost) sfcC.appendChild(chip("k-q","K5 K6 K7 ？"));
+  });
+  $("#ident").innerHTML="產品身分：<b>"+(st.ident||"—")+"</b>"+(st.tray?"":"　｜　目前不在 Tray 上");
+  const mb=$("#mesbag"), sb=$("#sfcbag"); mb.innerHTML=""; sb.innerHTML="";
+  st.mes.forEach(m=>{ const li=document.createElement("li");
+    const cls = m.kind==="bind"?"k-bind":m.kind==="q"?"k-q":m.kind==="off"?"k-off":"k-mes";
+    li.append(chip(cls, m.code||"MES")); li.append(document.createTextNode(m.label));
+    const t=document.createElement("span"); t.className="tag"; const s=STEPS[m.at];
+    t.textContent = m.kind==="bind" ? `${s.seg} ${s.st} 綁，待傳` : m.kind==="q" ? "沒資料／未確認" : m.kind==="off" ? "SFC 未啟用" : "不傳 SFC";
+    li.append(t); mb.append(li); });
+  if(!st.mes.length) mb.innerHTML='<li style="color:var(--mute)">（空）</li>';
+  st.sfc.forEach(m=>{ const li=document.createElement("li");
+    li.append(chip(m.asm?"k-up":"k-pass", m.code)); li.append(document.createTextNode(m.label));
+    const t=document.createElement("span"); t.className="tag"; const s=STEPS[m.at];
+    t.textContent = `${s.seg} ${s.st} 傳${m.asm&&m.pass?"組裝＋過站":m.asm?"組裝":"過站"}`+(m.delay?"（延遲上傳）":"");
+    if(animate&&m.at===i) li.classList.add("pop");
+    li.append(t); sb.append(li); });
+  if(!st.sfc.length) sb.innerHTML='<li style="color:var(--mute)">（還沒有）</li>';
+  const s=STEPS[i];
+  $("#where").textContent=`第 ${i+1} / ${STEPS.length} 步　2F ${s.seg}　${s.st}`;
+  $("#what").textContent=s.what; $("#text").textContent=s.text;
+  $("#src").textContent=s.src?"依據　"+s.src:"";
+  $("#qline").textContent=s.q?"？ "+s.q:"";
+  const g=STEPS.findIndex(x=>x.ghost), tm=$("#timer");
+  tm.className="timer"+(i>=g?" q":"");
+  tm.textContent = i<g ? "⏱ 2 小時卡控（K6 → CS）：還沒到 K6" : "⏱ 2 小時卡控：應從 K6 起算，但 N1 沒有 K6，CS 也沒資料";
+  document.querySelectorAll("#segbtns button").forEach(b=>b.classList.toggle("on",b.dataset.seg===s.seg));
+  $("#prev").disabled=i===0; $("#next").disabled=i===STEPS.length-1;
+  requestAnimationFrame(()=>{ drawArcs(st.arcs); moveToken(i); scrollTo(i,animate); });
+}
+
+function rel(el){ const t=track.getBoundingClientRect(), r=el.getBoundingClientRect(); return {x:r.left-t.left,y:r.top-t.top,w:r.width,h:r.height}; }
+function drawArcs(arcs){
+  const svg=$("#arcs"), css=getComputedStyle(document.documentElement), col=css.getPropertyValue("--up").trim();
+  svg.setAttribute("width",track.scrollWidth); svg.setAttribute("height",track.scrollHeight);
+  svg.innerHTML=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${col}"/></marker></defs>`;
+  arcs.forEach(([a,b],n)=>{
+    const A=rel(cols[a].mesC), B=rel(cols[b].sfcC);
+    const x1=A.x+A.w/2+(n%2?6:0), y1=A.y+4, x2=B.x+B.w/2+(n%2?10:-10), y2=B.y+B.h-4, yg=(B.y+B.h+A.y)/2+(n%2?2:-2);
+    const p=document.createElementNS(svg.namespaceURI,"path");
+    p.setAttribute("d",`M${x1},${y1} L${x1},${yg} L${x2},${yg} L${x2},${y2}`);
+    p.setAttribute("fill","none"); p.setAttribute("stroke",col); p.setAttribute("stroke-width","2");
+    p.setAttribute("stroke-dasharray","6 5"); p.setAttribute("marker-end","url(#ah)"); svg.appendChild(p);
+  });
+}
+function moveToken(i){ const d=rel(cols[i].dev), t=$("#token"); t.style.left=(d.x+d.w/2-11)+"px"; t.style.top=(d.y+d.h-14)+"px"; }
+function scrollTo(i,smooth){ const d=cols[i].dev; box.scrollTo({left:Math.max(0,d.offsetLeft-box.clientWidth/2+d.offsetWidth/2),behavior:smooth?"smooth":"auto"}); }
+function go(i,animate=true){ cur=Math.max(0,Math.min(STEPS.length-1,i)); render(cur,animate); }
+function stop(){ if(timerId){clearInterval(timerId);timerId=null;} $("#play").textContent="▶ 播放"; }
+function play(){
+  if(timerId){ stop(); return; }
+  if(cur===STEPS.length-1) go(0,false);
+  $("#play").textContent="⏸ 暫停";
+  timerId=setInterval(()=>{ if(cur>=STEPS.length-1){stop();return;} go(cur+1); }, 4000/speed);
+}
+
+build();
+$("#next").onclick=()=>{stop();go(cur+1);};
+$("#prev").onclick=()=>{stop();go(cur-1,false);};
+$("#restart").onclick=()=>{stop();go(0,false);};
+$("#play").onclick=play;
+$("#speed").onclick=e=>{ speed=speed===1?2:speed===2?0.5:1; e.target.textContent=speed+"×"; if(timerId){stop();play();} };
+$("#theme").onclick=()=>{ const r=document.documentElement; const dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme=dark?"light":"dark"; render(cur,false); };
+document.addEventListener("keydown",e=>{ if(e.key==="ArrowRight"){stop();go(cur+1);} else if(e.key==="ArrowLeft"){stop();go(cur-1,false);} else if(e.key===" "){e.preventDefault();play();} });
+addEventListener("resize",()=>render(cur,false));
+const m0=location.hash.match(/step=(\d+)/);
+go(m0?+m0[1]-1:0,false);
+</script>
+</body>
+</html>
