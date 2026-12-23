@@ -1,2 +1,3 @@
     N1: http://f60dts.cim.wistron.com/WiMES_Tester.WebService/WebService.asmx?wsld
     A3: http://f606ts.cim.wistron.com/Tester.WebService/WebService.asmx?wsld
+    N2: http://f60hts.cim.wistron.com/Tester.webservice/WebService.asmx
