@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N1 資料追查流程</title>
+<style>
+:root{
+  --bg:#f5f7fb;--card:#fff;--ink:#0f172a;--ink2:#334155;--mute:#64748b;--line:#e2e8f0;--soft:#f1f5f9;
+  --p1:#4f46e5;--p2:#0891b2;--p3:#059669;--p4:#d97706;
+  --sfc:#2563eb;--mes:#059669;--man:#dc2626;--manbg:#fee2e2;--have:#0e7490;--havebg:#cffafe;
+  --shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.06);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0b1020;--card:#131a2c;--ink:#e5e9f2;--ink2:#c2cadb;--mute:#8994ab;--line:#26304a;--soft:#1a2238;
+  --p1:#818cf8;--p2:#22d3ee;--p3:#34d399;--p4:#fbbf24;--sfc:#60a5fa;--mes:#34d399;
+  --man:#f87171;--manbg:#3b1515;--have:#67e8f9;--havebg:#0f3340;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Noto Sans TC","Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding:40px 20px 56px}
+code{font:600 .86em Consolas,"Cascadia Mono",monospace;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:0 5px;color:var(--ink)}
+b.hl{color:var(--man)}
+
+/* 標題 */
+.hero{text-align:center;margin-bottom:28px}
+.eyebrow{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.12em;color:var(--p1);background:color-mix(in srgb,var(--p1) 12%,transparent);border-radius:999px;padding:3px 12px}
+h1{font-size:32px;line-height:1.25;margin:12px 0 8px;letter-spacing:.02em}
+.hero p{margin:0 auto;max-width:620px;color:var(--mute)}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin-top:16px;font-size:13px;color:var(--mute)}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;border-radius:999px;padding:1px 10px;white-space:nowrap}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.t-man{color:var(--man);background:var(--manbg)}.t-have{color:var(--have);background:var(--havebg)}
+
+/* 階段導覽 */
+.phases{position:sticky;top:0;z-index:5;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:10px 0;margin-bottom:10px;
+  background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(8px)}
+.phases a{--c:var(--p1);display:flex;align-items:center;gap:7px;text-decoration:none;color:var(--ink2);font-size:13.5px;font-weight:700;
+  padding:5px 14px 5px 6px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.phases a i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-style:normal;font-size:12px}
+.phases a.on{border-color:var(--c);color:var(--c)}
+
+/* 時間軸 */
+.tl{position:relative;padding:8px 0}
+.tl::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;transform:translateX(-50%);border-radius:3px;
+  background:linear-gradient(var(--p1),var(--p2) 35%,var(--p3) 65%,var(--p4))}
+.phase-hd{position:relative;display:flex;justify-content:center;margin:26px 0 14px;scroll-margin-top:70px}
+.phase-hd span{--c:var(--p1);position:relative;z-index:1;font-size:13px;font-weight:800;letter-spacing:.06em;color:#fff;background:var(--c);border-radius:999px;padding:4px 16px;
+  box-shadow:0 0 0 6px var(--bg)}
+.step{--c:var(--p1);position:relative;display:grid;grid-template-columns:1fr 64px 1fr;align-items:start;margin:10px 0}
+.node{grid-column:2;justify-self:center;margin-top:16px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;
+  background:var(--card);border:3px solid var(--c);color:var(--c);font-weight:800;font-size:15px;z-index:1;box-shadow:0 0 0 6px var(--bg)}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);
+  transition:transform .25s,box-shadow .25s,border-color .25s}
+.card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--c) 45%,var(--line))}
+.step.left .card{grid-column:1;grid-row:1}.step.right .card{grid-column:3;grid-row:1}
+.card::before{content:"";position:absolute;top:30px;width:12px;height:12px;background:var(--card);border:1px solid var(--line);transform:rotate(45deg)}
+.step.left .card::before{right:-7px;border-left:0;border-bottom:0}
+.step.right .card::before{left:-7px;border-right:0;border-top:0}
+.side{grid-row:1;padding-top:22px;font-size:13px;color:var(--mute)}
+.step.left .side{grid-column:3}.step.right .side{grid-column:1;text-align:right}
+.hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ic{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);flex:none}
+.ic svg{width:19px;height:19px}
+.hd h3{margin:0;font-size:18px;line-height:1.25}
+.hd h3 small{display:block;font-size:12.5px;font-weight:500;color:var(--mute)}
+.hd .tag{margin-left:auto}
+ul.pts{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.pts li{position:relative;padding-left:18px;color:var(--ink2);font-size:14.5px}
+ul.pts li::before{content:"";position:absolute;left:3px;top:.62em;width:7px;height:7px;border-radius:2px;background:var(--c);opacity:.75}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.lane{border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--lc) 8%,var(--card));border:1px solid color-mix(in srgb,var(--lc) 25%,var(--line))}
+.lane b{display:flex;align-items:center;gap:6px;color:var(--lc);font-size:14px}
+.lane b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--lc)}
+.lane ul{margin:6px 0 0;padding-left:16px;font-size:13.5px;color:var(--ink2)}
+.lane li{margin:3px 0}
+.pair{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pill{display:flex;flex-direction:column;flex:1 1 150px;border-radius:12px;padding:8px 12px;background:var(--soft);border:1px solid var(--line)}
+.pill b{font-size:15px;color:var(--c)}.pill span{font-size:13px;color:var(--mute)}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.trio div{border-radius:12px;padding:8px 10px;background:var(--soft);text-align:center}
+.trio b{display:block;color:var(--c);font-size:15px}.trio span{font-size:12.5px;color:var(--mute)}
+.qs{margin-top:10px;font-size:13.5px;color:var(--ink2);border-left:3px solid var(--c);padding:6px 10px;background:var(--soft);border-radius:0 8px 8px 0}
+
+/* 頁尾 */
+.rules{margin-top:36px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.rules div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:13.5px;color:var(--ink2);box-shadow:var(--shadow)}
+.rules b{display:block;color:var(--ink);margin-bottom:2px}
+footer{margin-top:18px;text-align:center;font-size:12.5px;color:var(--mute)}
+
+/* 進場動畫 */
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.card{transition:none}}
+
+/* 窄螢幕：單欄 */
+@media (max-width:820px){
+  h1{font-size:25px}
+  .tl::before{left:20px;transform:none}
+  .phase-hd{justify-content:flex-start;padding-left:4px}
+  .step{grid-template-columns:44px 1fr}
+  .node{grid-column:1;width:34px;height:34px;font-size:13px;margin-top:14px}
+  .step.left .card,.step.right .card{grid-column:2}
+  .step .card::before{left:-7px!important;right:auto!important;border:1px solid var(--line)!important;border-right:0!important;border-top:0!important}
+  .side{display:none}
+  .split,.trio,.rules{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <span class="eyebrow">N1 · SFC × 雲造 MES</span>
+    <h1>N1 資料追查流程</h1>
+    <p>從一個已知的 SN 出發，在 SFC 和雲造 MES 兩邊各查一次，再和工艺設定三方對照，看清楚每台產品怎麼走、料怎麼綁上去。</p>
+    <div class="keys"><span><span class="tag t-man">公司手動</span> 在公司電腦用查詢工具手動查</span><span><span class="tag t-have">已有資料</span> 文字版或雲造擷取 data 已經有</span></div>
+  </header>
+  <nav class="phases" id="phases"></nav>
+  <main class="tl" id="tl"></main>
+  <section class="rules reveal">
+    <div><b>只用 Get</b>唯讀查詢，不呼叫任何寫入方法。</div>
+    <div><b>兩邊各自獨立</b>雲造和 SFC 的紀錄由 AI 直接讀兩邊對照，不寫合併程式。</div>
+    <div><b>流程分析</b>不做統計：挑幾個代表性的 USN 就好。</div>
+  </section>
+  <footer>2026-12-23 整理｜相關文件：05_N1站別API資料.md、04_Stage新舊對照.md、N1_雲造LOG分析.md、SFC_RequestAPI\README.md</footer>
+</div>
+<script>
+const IC={
+ start:'<path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+ server:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+ doc:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+ list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+ tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
+ split:'<path d="M12 3v6M12 9l-6 6v6M12 9l6 6v6"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+ compare:'<path d="M4 7h16M4 12h16M4 17h16"/><path d="M8 4v6M16 9v6M12 14v6"/>',
+ pen:'<path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+ plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'};
+const PHASES=[["p1","起點與伺服器"],["p2","從 MO 展開"],["p3","兩邊查詢"],["p4","對照與產出"]];
+const STEPS=[
+ {ph:0,ic:"start",t:"已知 N1 SN",s:"起點",tag:"have",
+  pts:["從雲造<b>追溯详情</b>挑：正常、重工、NG 各一個","重工線索：<code>1665126240428</code>、<code>1664826244660</code>"]},
+ {ph:0,ic:"server",t:"確認伺服器",s:"F606",tag:"man",
+  pts:["F606TS 已確認<b class=hl>查不到</b> N1 的 SN","先查 <code>GetCurrentDBSysdate</code> 確認連得上","用 SN 查 <code>GetUSNInfo</code>，查得到就往下走"]},
+ {ph:1,ic:"doc",t:"取得 MO",s:"工單",tag:"man",
+  pts:["<code>GetUSNInfo</code> 回這台機器屬於哪張 MO","<code>GetMoInfoByMo</code>：USNRule、UPN、Line"]},
+ {ph:1,ic:"list",t:"列出 USN",s:"同一張 MO 的機器",tag:"man",
+  pts:["<code>GetUSNlistByRange</code>：MO＋序號範圍","一次<b class=hl>最多 200</b> 個，挑 3～5 個就好"]},
+ {ph:1,ic:"tag",t:"分清楚號碼",s:"哪個是產品、哪個是 Tray",
+  pair:[["USN＝產品","PCBA SN 1664…、1665…（L1-1 S3 起）"],["Tray＝CSN","在 SFC 掛在 USN 底下，一盤綁 LEFT／RIGHT 兩台"]],
+  pts:["<b>Test tray</b> <code>1952…</code>：L2 裝上、測試、L4 拆下的治具盤","查 <code>GetUSNItem</code>、<code>GETNAOMI_TRAYSN</code> 確認 N1 也一樣"]},
+ {ph:2,ic:"split",t:"每個 USN 兩邊查",s:"SFC 記到什麼 × 雲造實際做了什麼",
+  lanes:[["SFC 紀錄","--sfc",["「查所有站別」→ 各 Stage 過站時間","<code>GetUSNItem</code> → 掛了哪些 CSN"]],
+         ["雲造 MES","--mes",["追溯详情 → 各站時間","任務日誌 → Check／In／Finish 送了什麼","物料追溯 → 綁了哪些料"]]]},
+ {ph:2,ic:"gear",t:"對照設定",s:"應該怎麼走",tag:"have",
+  pts:["工艺路线 <b>SFC配置</b>：哪一站傳哪個 Stage（組裝／過站）","上传工序：哪些資料延遲到後面才傳","<code>04_Stage新舊對照</code>：Stage 碼的意思；<code>05_N1站別API資料</code>：每站送什麼"]},
+ {ph:3,ic:"compare",t:"三方對照",s:"找出對不上的地方",
+  trio:[["應該","工艺設定"],["實際","雲造 Finish"],["記到","SFC 紀錄"]],
+  qs:"例：K1 真的到 S3 才傳？SFC 過站時間和 MES Finish 差幾秒？Socamm 的 CSN 有沒有全部掛上 USN？"},
+ {ph:3,ic:"pen",t:"寫成流程分析",s:"不做統計",
+  pts:["結果寫進 <code>N1_雲造LOG分析.md</code>","有疑點加進請教 PPT"]},
+ {ph:3,ic:"plus",t:"後續補齊",s:"還缺的資料",
+  pts:["雲造任務日誌要選 <b class=hl>L1-3-1、L1-3-2</b>","MES → SFC 的呼叫內容看不到，要問 MES 人員"]},
+];
+const COL=["--p1","--p2","--p3","--p4"];
+const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
+const TAG={man:'<span class="tag t-man">公司手動</span>',have:'<span class="tag t-have">已有資料</span>'};
+let h="", last=-1;
+STEPS.forEach((s,i)=>{
+  const c=`var(${COL[s.ph]})`;
+  if(s.ph!==last){last=s.ph;h+=`<div class="phase-hd" id="ph${s.ph}"><span style="--c:${c}">階段 ${s.ph+1}・${PHASES[s.ph][1]}</span></div>`}
+  let body="";
+  if(s.pair) body+=`<div class="pair">${s.pair.map(([a,b])=>`<div class="pill"><b>${a}</b><span>${b}</span></div>`).join("")}</div>`;
+  if(s.lanes) body+=`<div class="split">${s.lanes.map(([n,v,arr])=>`<div class="lane" style="--lc:var(${v})"><b>${n}</b><ul>${arr.map(x=>`<li>${x}</li>`).join("")}</ul></div>`).join("")}</div>`;
+  if(s.trio) body+=`<div class="trio">${s.trio.map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join("")}</div>`;
+  if(s.pts) body+=`<ul class="pts">${s.pts.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+  if(s.qs) body+=`<div class="qs">${s.qs}</div>`;
+  const side=i%2?"right":"left";
+  h+=`<div class="step ${side} reveal" style="--c:${c}"><div class="node">${i+1}</div>
+    <article class="card"><div class="hd"><span class="ic">${svg(s.ic)}</span><h3>${s.t}<small>${s.s}</small></h3>${s.tag?TAG[s.tag]:""}</div>${body}</article></div>`;
+});
+document.getElementById("tl").innerHTML=h;
+document.getElementById("phases").innerHTML=PHASES.map((p,i)=>`<a href="#ph${i}" style="--c:var(${COL[i]})"><i>${i+1}</i>${p[1]}</a>`).join("");
+/* 捲動進場＋目前階段 */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
+const links=[...document.querySelectorAll(".phases a")];
+const po=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const k=e.target.id;links.forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+k))}}),{rootMargin:"0px 0px -70% 0px"});
+document.querySelectorAll(".phase-hd").forEach(el=>po.observe(el));
+</script>
+</body>
+</html>
